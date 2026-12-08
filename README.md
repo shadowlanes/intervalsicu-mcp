@@ -230,7 +230,10 @@ serves plain HTTP on the non-standard port **18734** inside Coolify's network. I
 2. **Domain** for the `intervals-mcp` service: `https://intervals.example.com:18734`.
    The `:18734` tells Coolify which container port to route to. The public URL stays
    `https://intervals.example.com`, with no port.
-3. **Environment variables** (Coolify lists them from the file; set them in its UI, not in a `.env` file):
+3. **Environment variables** (Coolify lists them from the file; set them in its UI, not in a
+   `.env` file). Make every one of them **runtime-only**: untick **Available at Buildtime**.
+   Coolify passes build-time variables to the image build as build args, and their values
+   then appear in plain text in `docker history` (tested). The image needs none of them to build.
 
    | Variable | Value |
    |---|---|
@@ -241,6 +244,10 @@ serves plain HTTP on the non-standard port **18734** inside Coolify's network. I
    | `INTERVALS_MCP_READ_ONLY` | defaults to **`true`** in this file; set `false` to allow writes |
 
 4. **Deploy.** The healthcheck (`/healthz` on 18734) turns the service healthy in about 20 s.
+   If a required variable is missing, the container exits and its log says which one:
+   `config error: required setting(s) not set: ...`. (The compose file can't mark variables
+   as required with `${VAR:?}`, because Coolify reads it at build time, when runtime-only
+   variables are absent. The container checks at startup instead.)
 5. **Verify** from your laptop, then connect claude.ai and Claude Code as described below:
    ```sh
    curl -i https://intervals.example.com/mcp      # 401 with WWW-Authenticate resource_metadata

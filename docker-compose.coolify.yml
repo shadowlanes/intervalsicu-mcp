@@ -6,18 +6,25 @@
 #   https://intervals.example.com:18734
 # (the port is only the container target; users still reach https://intervals.example.com)
 #
-# Environment variables are set in Coolify's UI; ${VAR:?} ones are required.
+# Environment variables are set in Coolify's UI, as RUNTIME-ONLY variables:
+# untick "Available at Buildtime" for every one of them. Coolify passes build-time
+# variables to the image build as build args, and their values end up readable
+# in the image history. No ${VAR:?} required markers here: Coolify interpolates
+# this file at build time too, where runtime-only variables are absent. The
+# container checks instead: it exits with "config error: ..." in the logs if
+# EXTERNAL_URL, PASSWORD (or PASSWORD_HASH), INTERVALS_ICU_API_KEY or
+# INTERVALS_ICU_ATHLETE_ID is missing.
 # To change the port, change it in LISTEN, expose, the healthcheck and the Coolify domain.
 services:
   intervals-mcp:
     build: .
     restart: unless-stopped
     environment:
-      EXTERNAL_URL: ${EXTERNAL_URL:?set to the public https URL, e.g. https://intervals.example.com}
+      EXTERNAL_URL: ${EXTERNAL_URL:-}
       PASSWORD: ${PASSWORD:-}
       PASSWORD_HASH: ${PASSWORD_HASH:-}
-      INTERVALS_ICU_API_KEY: ${INTERVALS_ICU_API_KEY:?}
-      INTERVALS_ICU_ATHLETE_ID: ${INTERVALS_ICU_ATHLETE_ID:?}
+      INTERVALS_ICU_API_KEY: ${INTERVALS_ICU_API_KEY:-}
+      INTERVALS_ICU_ATHLETE_ID: ${INTERVALS_ICU_ATHLETE_ID:-}
       INTERVALS_MCP_READ_ONLY: ${INTERVALS_MCP_READ_ONLY:-true}
       INTERVALS_ICU_DELETE_MODE: ${INTERVALS_ICU_DELETE_MODE:-safe}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}

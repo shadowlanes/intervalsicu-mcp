@@ -3,6 +3,8 @@
 
 mcp-auth-proxy runs this as its child command; it speaks MCP over stdio.
 
+* Exits with a clear error if a required setting is missing (EXTERNAL_URL,
+  PASSWORD or PASSWORD_HASH, INTERVALS_ICU_API_KEY, INTERVALS_ICU_ATHLETE_ID).
 * Re-execs itself without PASSWORD / PASSWORD_HASH before the server
   loads: the child inherits the container env, and the MCP server has no
   use for the proxy's login secret.
@@ -17,10 +19,34 @@ import os
 import sys
 
 _SECRETS = ("PASSWORD", "PASSWORD_HASH")
-if any(k in os.environ for k in _SECRETS):
+_CHECKED = "_INTERVALS_MCP_LAUNCHER_CHECKED"
+
+
+def _check_config() -> None:
+    """Fail fast, with a readable log line, when required settings are missing.
+
+    Compose files can't enforce this with ${VAR:?}: Coolify interpolates the
+    compose file at build time, when runtime-only variables are absent.
+    """
+    def is_set(k):
+        return bool(os.environ.get(k, "").strip())
+
+    missing = [k for k in ("EXTERNAL_URL", "INTERVALS_ICU_API_KEY", "INTERVALS_ICU_ATHLETE_ID")
+               if not is_set(k)]
+    if not (is_set("PASSWORD") or is_set("PASSWORD_HASH")):
+        # Without one, mcp-auth-proxy runs but nobody can log in.
+        missing.append("PASSWORD (or PASSWORD_HASH)")
+    if missing:
+        print(f"config error: required setting(s) not set: {', '.join(missing)}", file=sys.stderr)
+        sys.exit(1)
+
+
+if os.environ.get(_CHECKED) != "1":
+    _check_config()
     # Re-exec with a clean environment: popping from os.environ alone would
     # still leave the secret readable in /proc/<pid>/environ.
     _env = {k: v for k, v in os.environ.items() if k not in _SECRETS}
+    _env[_CHECKED] = "1"
     os.execve(sys.executable, [sys.executable, os.path.abspath(__file__), *sys.argv[1:]], _env)
 
 TRUTHY = {"1", "true", "yes", "on"}

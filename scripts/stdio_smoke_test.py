@@ -33,7 +33,8 @@ def main() -> int:
     if a.env_file:
         cmd += ["--env-file", a.env_file]
     else:
-        cmd += ["-e", "INTERVALS_ICU_API_KEY=dummy", "-e", "INTERVALS_ICU_ATHLETE_ID=i0"]
+        cmd += ["-e", "INTERVALS_ICU_API_KEY=dummy", "-e", "INTERVALS_ICU_ATHLETE_ID=i0",
+                "-e", "EXTERNAL_URL=http://localhost", "-e", "PASSWORD=dummy"]
     cmd += ["-e", f"INTERVALS_MCP_READ_ONLY={'true' if a.read_only else 'false'}", a.image]
 
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
