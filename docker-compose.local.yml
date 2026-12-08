@@ -1,0 +1,14 @@
+# Local testing over plain HTTP on http://localhost:8080 (no TLS, no ACME).
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+services:
+  intervals-mcp:
+    container_name: intervals-mcp-local
+    environment:
+      EXTERNAL_URL: http://localhost:8080
+      NO_AUTO_TLS: "true"
+      LISTEN: ":8080"
+      TLS_ACCEPT_TOS: "false"
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    volumes: !override
+      - ./data-local:/data

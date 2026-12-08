@@ -1,0 +1,18 @@
+# Production: the proxy terminates TLS itself with a Let's Encrypt certificate
+# for the host in EXTERNAL_URL. Needs ports 80 and 443 reachable from the internet.
+#   docker compose up -d --build
+services:
+  intervals-mcp:
+    build: .
+    image: intervals-mcp:local
+    container_name: intervals-mcp
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TLS_ACCEPT_TOS: "true"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # OAuth clients/tokens, signing keys and the TLS certificate live here.
+      - ./data:/data

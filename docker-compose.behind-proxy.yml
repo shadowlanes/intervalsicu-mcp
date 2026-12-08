@@ -1,0 +1,24 @@
+# Variant: run behind an existing reverse proxy (Caddy, Traefik, nginx) that
+# already terminates TLS for EXTERNAL_URL's host.
+#   docker compose -f docker-compose.yml -f docker-compose.behind-proxy.yml up -d --build
+# Point the reverse proxy at http://intervals-mcp:8080 (all paths, not only /mcp:
+# the OAuth endpoints and /.well-known/* must be reachable too).
+services:
+  intervals-mcp:
+    environment:
+      NO_AUTO_TLS: "true"
+      LISTEN: ":8080"
+      TLS_ACCEPT_TOS: "false"
+      # TRUSTED_PROXIES comes from .env: the reverse proxy's IP/CIDR on the
+      # shared Docker network, e.g. 172.18.0.0/16.
+    ports: !reset []
+    expose:
+      - "8080"
+    networks:
+      - edge
+
+networks:
+  edge:
+    # The Docker network your reverse proxy is attached to. Change the name.
+    name: edge
+    external: true
