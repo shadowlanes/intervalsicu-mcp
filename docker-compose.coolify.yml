@@ -1,0 +1,41 @@
+# Coolify (Docker Compose build pack). Coolify's own proxy terminates TLS and
+# owns ports 80/443, so this container publishes no host ports: it serves plain
+# HTTP on the non-standard port 18734 inside Coolify's network.
+#
+# In Coolify, set the service's domain WITH the port, so the proxy routes to it:
+#   https://intervals.example.com:18734
+# (the port is only the container target; users still reach https://intervals.example.com)
+#
+# Environment variables are set in Coolify's UI; ${VAR:?} ones are required.
+# To change the port, change it in LISTEN, expose, the healthcheck and the Coolify domain.
+services:
+  intervals-mcp:
+    build: .
+    restart: unless-stopped
+    environment:
+      EXTERNAL_URL: ${EXTERNAL_URL:?set to the public https URL, e.g. https://intervals.example.com}
+      PASSWORD: ${PASSWORD:-}
+      PASSWORD_HASH: ${PASSWORD_HASH:-}
+      INTERVALS_ICU_API_KEY: ${INTERVALS_ICU_API_KEY:?}
+      INTERVALS_ICU_ATHLETE_ID: ${INTERVALS_ICU_ATHLETE_ID:?}
+      INTERVALS_MCP_READ_ONLY: ${INTERVALS_MCP_READ_ONLY:-true}
+      INTERVALS_ICU_DELETE_MODE: ${INTERVALS_ICU_DELETE_MODE:-safe}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      NO_AUTO_TLS: "true"
+      TLS_ACCEPT_TOS: "false"
+      LISTEN: ":18734"
+    expose:
+      - "18734"
+    volumes:
+      # Named volume: Coolify persists it across redeploys. Holds OAuth client
+      # registrations, tokens, the session secret and the token-signing key.
+      - intervals-mcp-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:18734/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  intervals-mcp-data:

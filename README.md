@@ -47,6 +47,7 @@ refreshes the token after that.
 | `docker-compose.yml` | **Production**: ports 80/443, automatic Let's Encrypt TLS |
 | `docker-compose.local.yml` | Override for **local testing** on `http://localhost:8080` (no TLS) |
 | `docker-compose.behind-proxy.yml` | Override for running **behind an existing reverse proxy** |
+| `docker-compose.coolify.yml` | Standalone file for **Coolify** (port 18734, named `/data` volume, healthcheck) |
 | `.env.example` | Template for `.env` (secrets; never committed, never in the image) |
 | `scripts/stdio_smoke_test.py` | Tests the MCP server over stdio, no proxy |
 | `scripts/oauth_e2e_test.py` | Tests the full OAuth flow and an MCP tool call over HTTP(S) |
@@ -216,6 +217,53 @@ the file to your reverse proxy's network. Then:
       }
   }
   ```
+
+### Variant: Coolify
+
+Coolify's proxy (Traefik) owns ports 80/443 and handles the Let's Encrypt certificate,
+so use `docker-compose.coolify.yml`. It publishes **no host ports**: the container
+serves plain HTTP on the non-standard port **18734** inside Coolify's network. It sets
+`NO_AUTO_TLS=true` and `LISTEN=:18734` itself.
+
+1. **+ New → Resource →** your GitHub repo, build pack **Docker Compose**, with
+   **Docker Compose location** `/docker-compose.coolify.yml`.
+2. **Domain** for the `intervals-mcp` service: `https://intervals.example.com:18734`.
+   The `:18734` tells Coolify which container port to route to. The public URL stays
+   `https://intervals.example.com`, with no port.
+3. **Environment variables** (Coolify lists them from the file; set them in its UI, not in a `.env` file):
+
+   | Variable | Value |
+   |---|---|
+   | `EXTERNAL_URL` | `https://intervals.example.com` (required; the public URL, no port, no path) |
+   | `PASSWORD` | long random password (or `PASSWORD_HASH`, see the note below) |
+   | `INTERVALS_ICU_API_KEY` | your API key (required) |
+   | `INTERVALS_ICU_ATHLETE_ID` | `i123456` (required) |
+   | `INTERVALS_MCP_READ_ONLY` | defaults to **`true`** in this file; set `false` to allow writes |
+
+4. **Deploy.** The healthcheck (`/healthz` on 18734) turns the service healthy in about 20 s.
+5. **Verify** from your laptop, then connect claude.ai and Claude Code as described below:
+   ```sh
+   curl -i https://intervals.example.com/mcp      # 401 with WWW-Authenticate resource_metadata
+   python3 scripts/oauth_e2e_test.py --url https://intervals.example.com/mcp --password-prompt \
+       --call icu_get_athlete_profile
+   ```
+
+`/data` is the named volume `intervals-mcp-data`, which Coolify keeps across redeploys,
+so logins survive. (Tested locally: a full down/up kept the same signing key, session
+secret and client database.) To revoke every login, delete that volume in Coolify's
+**Persistent Storage** tab (or `docker volume rm` it) and redeploy. Coolify handles the
+certificate, so nothing else is lost. Updating = **Redeploy** after pulling changes.
+
+Notes:
+- To use a different port, change it in three places in the file (`LISTEN`, `expose`,
+  the healthcheck) and in the Coolify domain.
+- `PASSWORD_HASH` contains `$`. Coolify may expand `$...` in variable values. If it
+  offers a "literal" option for the variable, enable it, and run the e2e test above to
+  confirm the login works. Plain `PASSWORD` avoids the issue.
+- `TRUSTED_PROXIES` is optional (it only affects client IPs in logs): the subnet of
+  Coolify's network, from `docker network inspect coolify`.
+- Don't deploy the default `docker-compose.yml` on Coolify: it publishes 80/443, which
+  clash with Coolify's proxy.
 
 ### Connect claude.ai (also covers Desktop and mobile)
 
